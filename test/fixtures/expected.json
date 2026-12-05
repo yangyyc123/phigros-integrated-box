@@ -1,0 +1,33 @@
+{
+ "rks": 6.646694880658435,
+ "phi3": 3,
+ "top27": 27,
+ "count": 34,
+ "topRks": [
+  {
+   "id": "Cuvism.Fl00tvsHalv",
+   "diff": "AT",
+   "rks": 16.7
+  },
+  {
+   "id": "DerRichter.Ωμεγα",
+   "diff": "AT",
+   "rks": 11.673602
+  },
+  {
+   "id": "Hydra.JamesLandinoXAkiraComplex",
+   "diff": "AT",
+   "rks": 10.522538
+  },
+  {
+   "id": "Concvssion.Halv",
+   "diff": "IN",
+   "rks": 10.376041
+  },
+  {
+   "id": "Xepion.Acotto",
+   "diff": "HD",
+   "rks": 9.8
+  }
+ ]
+}
