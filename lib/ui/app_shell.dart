@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../core/app_info.dart';
+import '../core/update/update_checker.dart';
 import 'pages/calculator_page.dart';
 import 'pages/chart_page.dart';
 import 'pages/constant_page.dart';
 import 'pages/overview_page.dart';
 import 'pages/save_page.dart';
 import 'pages/settings_page.dart';
+import 'utils/open_url.dart';
+import 'widgets/page_route.dart';
 
 /// 应用主框架：宽屏用侧边导航，窄屏用底部导航。
 class AppShell extends StatefulWidget {
@@ -20,6 +24,65 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  bool _updateDialogShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.state.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    final update = widget.state.availableUpdate;
+    if (update != null && !_updateDialogShown) {
+      _updateDialogShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showUpdateDialog(update);
+      });
+    }
+  }
+
+  void _showUpdateDialog(AppUpdate update) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('发现新版本 v${update.version}'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('当前版本：v$kAppVersion'),
+              const SizedBox(height: 8),
+              if (update.notes.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: SingleChildScrollView(child: Text(update.notes)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('稍后'),
+          ),
+          FilledButton.icon(
+            onPressed: () => openExternalUrl(update.url),
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('查看更新页'),
+          ),
+        ],
+      ),
+    );
+  }
 
   static const _destinations = <_Destination>[
     _Destination(Icons.space_dashboard_outlined, Icons.space_dashboard, '概览'),
@@ -68,7 +131,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 const VerticalDivider(width: 1),
                 Expanded(
-                  child: IndexedStack(index: _index, children: pages),
+                  child: AnimatedIndexedStack(index: _index, children: pages),
                 ),
               ],
             ),
@@ -76,7 +139,7 @@ class _AppShellState extends State<AppShell> {
         }
 
         return Scaffold(
-          body: IndexedStack(index: _index, children: pages),
+          body: AnimatedIndexedStack(index: _index, children: pages),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),

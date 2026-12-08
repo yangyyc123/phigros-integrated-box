@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/backup_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/import_save_dialog.dart';
+import '../widgets/page_route.dart';
 import 'save_fetch_page.dart';
 
 /// 成绩页：导入、导出、备份、搜索与筛选。
@@ -45,7 +46,7 @@ class _SavePageState extends State<SavePage> {
               icon: const Icon(Icons.download_for_offline_outlined),
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  FadeSlidePageRoute<void>(
                     builder: (_) => SaveFetchPage(state: widget.state),
                   ),
                 );

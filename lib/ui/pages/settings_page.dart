@@ -1,12 +1,12 @@
-import 'dart:io' show Platform, Process;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
+import '../../core/app_info.dart';
 import '../../core/community/tools.dart';
+import '../../core/update/update_checker.dart';
 import '../theme.dart';
+import '../utils/open_url.dart';
 
 /// 「更多」页：社区工具导航 + 设置 / 关于。
 class SettingsPage extends StatelessWidget {
@@ -59,6 +59,47 @@ class SettingsPage extends StatelessWidget {
                       for (final tool in CommunityTools.of(category))
                         _ToolCard(tool: tool),
                     ],
+                    const SizedBox(height: 24),
+                    Text(
+                      '更新',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.system_update_outlined),
+                        title: Text('当前版本 v$kAppVersion'),
+                        subtitle: Text(
+                          state.availableUpdate != null
+                              ? '发现新版本 v${state.availableUpdate!.version}'
+                              : state.checkingUpdate
+                                  ? '正在检查更新…'
+                                  : '检查 GitHub 上的最新发行版',
+                        ),
+                        trailing: state.checkingUpdate
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : state.availableUpdate != null
+                                ? FilledButton(
+                                    onPressed: () => _showUpdateDialog(
+                                      context,
+                                      state.availableUpdate!,
+                                    ),
+                                    child: const Text('查看'),
+                                  )
+                                : TextButton(
+                                    onPressed: state.checkForUpdates,
+                                    child: const Text('检查'),
+                                  ),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     Text(
                       '数据',
@@ -160,7 +201,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Phigros集成箱 · v1.0.0',
+                      'Phigros集成箱 · v$kAppVersion',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: kAccent.withValues(alpha: 0.8),
                         fontWeight: FontWeight.w600,
@@ -175,6 +216,42 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+
+  void _showUpdateDialog(BuildContext context, AppUpdate update) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('发现新版本 v${update.version}'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('当前版本：v$kAppVersion'),
+              const SizedBox(height: 8),
+              if (update.notes.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: SingleChildScrollView(child: Text(update.notes)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+          FilledButton.icon(
+            onPressed: () => openExternalUrl(update.url),
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('查看更新页'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ToolCard extends StatelessWidget {
@@ -182,45 +259,13 @@ class _ToolCard extends StatelessWidget {
 
   final CommunityTool tool;
 
-  Future<void> _open(BuildContext context, String url) async {
-    final uri = Uri.tryParse(url);
-    var opened = false;
-    String? error;
-
-    // Windows 优先直接用系统 Shell 打开，避免插件在部分环境下无响应。
-    if (Platform.isWindows) {
-      try {
-        await Process.start(
-          'cmd',
-          <String>['/c', 'start', '', url],
-          runInShell: true,
-        );
-        opened = true;
-      } on Object catch (e) {
-        error = '$e';
-      }
-    }
-
-    if (!opened && uri != null) {
-      try {
-        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-        if (!opened) {
-          opened = await launchUrl(uri);
-        }
-      } on Object catch (e) {
-        error ??= '$e';
-      }
-    }
-
+  void _open(BuildContext context, String url) async {
+    final opened = await openExternalUrl(url);
     if (!opened) {
       await Clipboard.setData(ClipboardData(text: url));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '无法自动打开浏览器${error != null ? '（$error）' : ''}，已复制链接：$url',
-          ),
-        ),
+        SnackBar(content: Text('无法打开链接，已复制：$url')),
       );
     }
   }

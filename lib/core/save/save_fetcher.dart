@@ -93,6 +93,7 @@ class SaveFetcher {
             status: SaveFetchStatus.unavailable,
             shizukuState: result['shizuku'] as String?,
             path: result['path'] as String?,
+            message: result['message'] as String?,
           );
         default:
           return SaveFetchResult(

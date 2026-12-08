@@ -14,16 +14,25 @@ import rikka.shizuku.Shizuku
  *
  * Android 应用私有目录（/data/data/...）无法直接访问，
  * 支持两种方式：Root（su）或 Shizuku（免 root，社区常用方案）。
+ *
+ * 注意：通过 ADB 启动的 Shizuku 以 shell 身份运行，通常无权读取
+ * 其他应用的 /data/data 私有目录；只有 Root 启动的 Shizuku 或 Root 才能读。
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "phigros_toolbox/save"
     private val requestCode = 1001
     private var pendingResult: MethodChannel.Result? = null
 
+    private var lastErrors = mutableListOf<String>()
+
     private val savePaths = listOf(
+        // 内部私有目录（Android 9+ 常用）
         "/data/data/com.PigeonGames.Phigros/shared_prefs/com.PigeonGames.Phigros.v2.playerprefs.xml",
         "/data/user/0/com.PigeonGames.Phigros/shared_prefs/com.PigeonGames.Phigros.v2.playerprefs.xml",
-        "/data/data/com.PigeonGames.Phigros/files/com.PigeonGames.Phigros.v2.playerprefs.xml",
+        // 外部存储（部分机型 / 部分版本）
+        "/storage/emulated/0/Android/data/com.PigeonGames.Phigros/shared_prefs/com.PigeonGames.Phigros.v2.playerprefs.xml",
+        "/storage/emulated/0/Android/data/com.PigeonGames.Phigros/files/com.PigeonGames.Phigros.v2.playerprefs.xml",
+        "/sdcard/Android/data/com.PigeonGames.Phigros/shared_prefs/com.PigeonGames.Phigros.v2.playerprefs.xml",
     )
 
     private val permissionListener =
@@ -73,43 +82,46 @@ class MainActivity : FlutterActivity() {
 
     private fun fetchSave(result: MethodChannel.Result) {
         Thread {
+            lastErrors = mutableListOf()
             val state = shizukuState()
 
             // 1) Root：逐个路径尝试
             for (path in savePaths) {
-                val rootContent = readViaRoot(path)
-                if (rootContent != null) {
+                val (content, error) = readViaRoot(path)
+                if (content != null) {
                     runOnUiThread {
                         result.success(
                             mapOf(
                                 "status" to "success",
                                 "source" to "root",
-                                "content" to rootContent,
+                                "content" to content,
                                 "path" to path,
                             ),
                         )
                     }
                     return@Thread
                 }
+                if (error != null) lastErrors.add("Root $path: $error")
             }
 
             // 2) Shizuku：逐个路径尝试
             if (state == "ready") {
                 for (path in savePaths) {
-                    val shizukuContent = readViaShizuku(path)
-                    if (shizukuContent != null) {
+                    val (content, error) = readViaShizuku(path)
+                    if (content != null) {
                         runOnUiThread {
                             result.success(
                                 mapOf(
                                     "status" to "success",
                                     "source" to "shizuku",
-                                    "content" to shizukuContent,
+                                    "content" to content,
                                     "path" to path,
                                 ),
                             )
                         }
                         return@Thread
                     }
+                    if (error != null) lastErrors.add("Shizuku $path: $error")
                 }
             }
 
@@ -119,6 +131,7 @@ class MainActivity : FlutterActivity() {
                         "status" to "unavailable",
                         "shizuku" to state,
                         "path" to savePaths[0],
+                        "message" to lastErrors.take(4).joinToString("\n"),
                     ),
                 )
             }
@@ -164,14 +177,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun readViaRoot(path: String): String? {
+    private fun readViaRoot(path: String): Pair<String?, String?> {
         return try {
             val process = Runtime.getRuntime().exec(arrayOf("su", "-c", "cat '$path'"))
             val output = process.inputStream.bufferedReader().readText()
+            val error = process.errorStream.bufferedReader().readText()
             val code = process.waitFor()
-            if (code == 0 && output.contains("<map")) output else null
+            if (code == 0 && output.contains("<map")) {
+                Pair(output, null)
+            } else {
+                Pair(
+                    null,
+                    if (error.isNotBlank()) error.trim() else "exit code $code",
+                )
+            }
         } catch (e: Throwable) {
-            null
+            Pair(null, e.message ?: e.toString())
         }
     }
 
@@ -181,19 +202,28 @@ class MainActivity : FlutterActivity() {
      * 不能用 Shizuku.newProcess（新版为 private），
      * 直接调用服务端 IShizukuService.newProcess 并读取 ParcelFileDescriptor。
      */
-    private fun readViaShizuku(path: String): String? {
+    private fun readViaShizuku(path: String): Pair<String?, String?> {
         return try {
-            val binder = Shizuku.getBinder() ?: return null
+            val binder = Shizuku.getBinder() ?: return Pair(null, "Shizuku binder 不可用")
             val service = IShizukuService.Stub.asInterface(binder)
             val remote = service.newProcess(arrayOf("cat", path), null, null)
-            val pfd = remote.inputStream
-            val output = ParcelFileDescriptor.AutoCloseInputStream(pfd)
+            val content = ParcelFileDescriptor.AutoCloseInputStream(remote.inputStream)
+                .bufferedReader()
+                .readText()
+            val error = ParcelFileDescriptor.AutoCloseInputStream(remote.errorStream)
                 .bufferedReader()
                 .readText()
             val code = remote.waitFor()
-            if (code == 0 && output.contains("<map")) output else null
+            if (code == 0 && content.contains("<map")) {
+                Pair(content, null)
+            } else {
+                Pair(
+                    null,
+                    if (error.isNotBlank()) error.trim() else "exit code $code",
+                )
+            }
         } catch (e: Throwable) {
-            null
+            Pair(null, e.message ?: e.toString())
         }
     }
 }

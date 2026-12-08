@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'core/data/song_database.dart';
 import 'core/rks/rks_calculator.dart';
 import 'core/save/local_save_exporter.dart';
 import 'core/save/local_save_parser.dart';
+import 'core/update/update_checker.dart';
 
 /// 应用全局状态：曲库、当前导入的成绩、rks 结果与本地备份。
 class AppState extends ChangeNotifier {
@@ -25,6 +27,8 @@ class AppState extends ChangeNotifier {
   /// 非成绩条目（如 playerID），导出时一并写回。
   Map<String, String> _otherEntries = const {};
   List<SaveBackup> _backups = const [];
+  AppUpdate? _availableUpdate;
+  bool _checkingUpdate = false;
 
   SongDatabase? get songDatabase => _songDatabase;
   bool get initializing => _initializing;
@@ -36,6 +40,8 @@ class AppState extends ChangeNotifier {
   String? get rawText => _rawText;
   Map<String, String> get otherEntries => _otherEntries;
   List<SaveBackup> get backups => _backups;
+  AppUpdate? get availableUpdate => _availableUpdate;
+  bool get checkingUpdate => _checkingUpdate;
 
   Future<void> initialize() async {
     try {
@@ -47,6 +53,23 @@ class AppState extends ChangeNotifier {
     }
     _initializing = false;
     notifyListeners();
+    unawaited(checkForUpdates());
+  }
+
+  /// 检查 GitHub Releases 更新（失败静默）。
+  Future<void> checkForUpdates() async {
+    if (_checkingUpdate) return;
+    _checkingUpdate = true;
+    notifyListeners();
+    try {
+      final update = await UpdateChecker.check();
+      _availableUpdate = update;
+    } on Object {
+      _availableUpdate = null;
+    } finally {
+      _checkingUpdate = false;
+      notifyListeners();
+    }
   }
 
   /// 导入存档文本，成功返回 null，失败返回错误信息。
@@ -70,6 +93,21 @@ class AppState extends ChangeNotifier {
     } on Object catch (error) {
       return '解析失败：$error';
     }
+  }
+
+  /// 导入云存档解析出的成绩（无本地 XML 原文）。
+  void importCloudScores(List<Score> scores, {String? nickname}) {
+    final database = _songDatabase;
+    if (database == null) {
+      throw StateError('曲库尚未加载完成');
+    }
+    _scores = List.unmodifiable(scores);
+    _rks = calculateRks(_scores, database);
+    _saveSourceLabel =
+        '云存档${nickname != null && nickname.isNotEmpty ? '（$nickname）' : ''}';
+    _rawText = null;
+    _otherEntries = const {};
+    notifyListeners();
   }
 
   /// 导出为 Phigros 本地存档 XML（加密）。

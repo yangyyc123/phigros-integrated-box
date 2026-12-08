@@ -34,7 +34,7 @@ class _PhigrosToolboxAppState extends State<PhigrosToolboxApp> {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: ThemeMode.dark,
+      themeMode: ThemeMode.light,
       home: AppShell(state: _state),
     );
   }

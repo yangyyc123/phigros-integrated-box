@@ -1,7 +1,11 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
+import '../../core/cloud/cloud_save_parser.dart';
 import '../../core/save/save_fetcher.dart';
+import '../widgets/page_route.dart';
+import 'cloud_login_page.dart';
 
 /// 「获取游戏存档」：Android 端通过 Root / Shizuku 自动读取。
 class SaveFetchPage extends StatefulWidget {
@@ -58,6 +62,40 @@ class _SaveFetchPageState extends State<SaveFetchPage> {
     if (!mounted) return;
     _snack(granted ? 'Shizuku 已授权' : '未获得 Shizuku 授权');
     await _loadStatus();
+  }
+
+  /// 导入从其他工具导出的云存档 zip（cloud.save）。
+  Future<void> _importCloudZip() async {
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: '云存档',
+            extensions: ['zip', 'save'],
+            mimeTypes: [
+              'application/zip',
+              'application/octet-stream',
+            ],
+          ),
+        ],
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final save = CloudSaveParser.parse(bytes);
+      if (save == null || save.scores.isEmpty) {
+        _snack('无法解析该云存档文件，请确认是 cloud.save / 云存档 zip');
+        return;
+      }
+      widget.state.importCloudScores(
+        save.toScores(),
+        nickname: save.nickname,
+      );
+      if (!mounted) return;
+      _snack('已导入云存档：${save.scores.length} 条成绩');
+      Navigator.of(context).pop();
+    } on Object catch (error) {
+      _snack('导入失败：$error');
+    }
   }
 
   void _snack(String text) {
@@ -133,6 +171,24 @@ class _SaveFetchPageState extends State<SaveFetchPage> {
                     label: const Text('请求 Shizuku 授权'),
                   ),
                 ],
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _importCloudZip,
+                  icon: const Icon(Icons.folder_zip_outlined),
+                  label: const Text('导入云存档 zip（cloud.save）'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      FadeSlidePageRoute<void>(
+                        builder: (_) => CloudLoginPage(state: widget.state),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.qr_code_2),
+                  label: const Text('TapTap 扫码登录（获取云存档）'),
+                ),
                 if (_result != null) ...[
                   const SizedBox(height: 14),
                   _ResultCard(result: _result!),
@@ -163,8 +219,10 @@ class _SaveFetchPageState extends State<SaveFetchPage> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  '提示：Shizuku 需在手机上安装并启动（通过无线调试或 root 启动），'
-                  '然后在工具箱中授权；Root 用户可直接自动读取。',
+                  '提示：通过 ADB（无线调试）启动的 Shizuku 以 shell 身份运行，'
+                  '通常无权读取 /data/data 下的应用私有目录；'
+                  '若读取失败，请改用 Root 启动的 Shizuku 或 Root，'
+                  '或按下方手动方式复制存档。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -259,6 +317,9 @@ class _ResultCard extends StatelessWidget {
   }
 
   String _unavailableDetail(SaveFetchResult result) {
+    if (result.message != null && result.message!.trim().isNotEmpty) {
+      return '读取失败：\n${result.message}';
+    }
     switch (result.shizukuState) {
       case 'no_permission':
         return 'Shizuku 已运行但未授权，请点击上方「请求 Shizuku 授权」。';

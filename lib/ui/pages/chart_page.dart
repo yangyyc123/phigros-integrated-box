@@ -7,6 +7,7 @@ import '../../app_state.dart';
 import '../../core/chart/chart.dart';
 import '../../core/chart/rpe_parser.dart';
 import '../widgets/chart_detail.dart';
+import '../widgets/page_route.dart';
 import 'phira_library_page.dart';
 
 /// 谱面查看页：导入本地谱面 JSON，或从 Phira 在线谱库选择。
@@ -56,7 +57,7 @@ class _ChartPageState extends State<ChartPage> {
 
   Future<void> _openLibrary() async {
     final chart = await Navigator.of(context).push<PhigrosChart>(
-      MaterialPageRoute<PhigrosChart>(
+      FadeSlidePageRoute<PhigrosChart>(
         builder: (_) => PhiraLibraryPage(state: widget.state),
       ),
     );
