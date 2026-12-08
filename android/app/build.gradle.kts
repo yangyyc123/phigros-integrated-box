@@ -48,3 +48,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Shizuku：免 root 读取其他应用私有目录（游戏存档）。
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:aidl:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+}

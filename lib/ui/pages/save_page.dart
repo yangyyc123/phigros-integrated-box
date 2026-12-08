@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 
 import '../../app_state.dart';
 import '../../core/data/song.dart';
+import '../../core/save/save_fetcher.dart';
 import '../theme.dart';
 import '../widgets/backup_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/import_save_dialog.dart';
+import 'save_fetch_page.dart';
 
 /// 成绩页：导入、导出、备份、搜索与筛选。
 class SavePage extends StatefulWidget {
@@ -37,6 +39,18 @@ class _SavePageState extends State<SavePage> {
       appBar: AppBar(
         title: const Text('成绩'),
         actions: [
+          if (SaveFetcher.isAndroid)
+            IconButton(
+              tooltip: '自动获取游戏存档',
+              icon: const Icon(Icons.download_for_offline_outlined),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SaveFetchPage(state: widget.state),
+                  ),
+                );
+              },
+            ),
           IconButton(
             tooltip: '从文件导入存档',
             icon: const Icon(Icons.folder_open),
