@@ -4,6 +4,7 @@ import '../../app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/import_save_dialog.dart';
+import 'evaluator_page.dart';
 
 /// 概览页：rks 总览与 B27 预览；未导入存档时显示引导。
 class OverviewPage extends StatelessWidget {
@@ -198,6 +199,22 @@ class _SaveOverview extends StatelessWidget {
                 scoreCount: scores.length,
                 phiCount: phiCount,
                 fcCount: fcCount,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EvaluatorPage(state: state),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.analytics_outlined),
+                    label: const Text('生成评分报告'),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               Row(

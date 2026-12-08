@@ -43,4 +43,10 @@ if (Test-Path (Join-Path $ghDir 'gh.exe')) {
   $env:Path = "$ghDir;$env:Path"
 }
 
+# MinGit (bundled with Flutter) so tools like gh can find `git`.
+$mingitBin = Join-Path $env:FLUTTER_ROOT 'bin\mingit\cmd'
+if (Test-Path (Join-Path $mingitBin 'git.exe')) {
+  $env:Path = "$mingitBin;$env:Path"
+}
+
 $env:FLUTTER_BIN = Join-Path $env:FLUTTER_ROOT 'bin\flutter.bat'
