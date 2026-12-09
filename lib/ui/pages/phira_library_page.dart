@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
-import '../../core/chart/chart.dart';
+import '../../core/chart/chart_library.dart';
 import '../../core/phira/chart_package.dart';
 import '../../core/phira/phira_api.dart';
 import '../../core/phira/phira_chart.dart';
+import '../widgets/page_route.dart';
+import 'chart_player_page.dart';
 
 /// Phira 在线谱库浏览器。
 ///
@@ -77,7 +79,7 @@ class _PhiraLibraryPageState extends State<PhiraLibraryPage> {
   }
 
   Future<void> _openDetail(PhiraChart chart) async {
-    final picked = await showModalBottomSheet<PhigrosChart>(
+    final picked = await showModalBottomSheet<LoadedChart>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -442,16 +444,44 @@ class _PhiraChartDetailState extends State<_PhiraChartDetail> {
     });
     try {
       final bytes = await widget.api.download(widget.chart.file);
-      final chart = ChartPackage.parse(bytes);
+      final parsed = ChartPackage.parseWithJson(bytes);
       if (!mounted) return;
-      if (chart == null) {
+      if (parsed == null) {
         setState(() {
           _downloading = false;
           _error = '无法解析该谱面包（可能包含暂不支持的格式）';
         });
         return;
       }
-      Navigator.of(context).pop(chart);
+      final chart = parsed.chart;
+      final saved = await ChartLibrary.save(
+        chart,
+        parsed.json,
+        audio: parsed.audio,
+        audioName: parsed.audioName,
+        cover: parsed.cover,
+        coverName: parsed.coverName,
+      );
+      final loaded = await ChartLibrary.load(saved);
+      if (!mounted) return;
+      if (loaded == null) {
+        setState(() {
+          _downloading = false;
+          _error = '保存谱面失败';
+        });
+        return;
+      }
+      await Navigator.of(context).push(
+        FadeSlidePageRoute<void>(
+          builder: (_) => ChartPlayerPage(
+            chart: loaded.chart,
+            audioPath: loaded.audioPath,
+            coverPath: loaded.coverPath,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(loaded);
     } on Object catch (error) {
       if (mounted) {
         setState(() {

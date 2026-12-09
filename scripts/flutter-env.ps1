@@ -23,6 +23,10 @@ $env:PUB_CACHE = $pubCache
 $env:GRADLE_USER_HOME = $gradleHome
 $env:TEMP = $tmpDir
 $env:TMP = $tmpDir
+# NuGet（audioplayers_windows 等原生插件需要可写缓存）
+$env:NUGET_PACKAGES = Join-Path $root '.toolchain\nuget-packages'
+$env:NUGET_HTTP_CACHE_PATH = Join-Path $root '.toolchain\nuget-http-cache'
+$env:NUGET_SCRATCH = Join-Path $root '.toolchain\nuget-scratch'
 $env:ANDROID_USER_HOME = (Join-Path $homeDir '.android')
 
 $env:ANDROID_HOME = 'C:\Android\Sdk'

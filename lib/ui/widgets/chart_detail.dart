@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/chart/chart.dart';
+import '../pages/chart_player_page.dart';
 import 'common.dart';
+import 'page_route.dart';
 
 /// 谱面详情视图（统计 + 音符分布），供本地谱面页与在线谱库共用。
 class ChartDetailView extends StatelessWidget {
@@ -12,11 +14,15 @@ class ChartDetailView extends StatelessWidget {
     required this.chart,
     this.trailing,
     this.noteTip = '横轴为相对时间，纵轴为 positionX（音符相对判定线的水平位置）。',
+    this.audioPath,
+    this.coverPath,
   });
 
   final PhigrosChart chart;
   final Widget? trailing;
   final String noteTip;
+  final String? audioPath;
+  final String? coverPath;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +111,25 @@ class ChartDetailView extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                     ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      FadeSlidePageRoute<void>(
+                        builder: (_) => ChartPlayerPage(
+                          chart: chart,
+                          audioPath: audioPath,
+                          coverPath: coverPath,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('回放预览'),
+                ),
               ),
               const SectionTitle('音符分布（时间 × 位置）'),
               Card(

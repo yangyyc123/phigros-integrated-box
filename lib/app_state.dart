@@ -10,6 +10,7 @@ import 'core/data/song_database.dart';
 import 'core/rks/rks_calculator.dart';
 import 'core/save/local_save_exporter.dart';
 import 'core/save/local_save_parser.dart';
+import 'core/save/save_cache.dart';
 import 'core/update/update_checker.dart';
 
 /// 应用全局状态：曲库、当前导入的成绩、rks 结果与本地备份。
@@ -51,6 +52,18 @@ class AppState extends ChangeNotifier {
     } on Object catch (error) {
       _initError = '曲库加载失败：$error';
     }
+    // 恢复上次导入的存档，避免重启后丢失。
+    final database = _songDatabase;
+    if (database != null) {
+      final cached = await SaveCache.load();
+      if (cached != null) {
+        _scores = List.unmodifiable(cached.scores);
+        _rks = calculateRks(_scores, database);
+        _saveSourceLabel = cached.source ?? '本地缓存';
+        _rawText = cached.rawText;
+        _otherEntries = cached.otherEntries;
+      }
+    }
     _initializing = false;
     notifyListeners();
     unawaited(checkForUpdates());
@@ -86,6 +99,14 @@ class AppState extends ChangeNotifier {
       _saveSourceLabel = source;
       _rawText = text;
       _otherEntries = parsed.otherEntries;
+      unawaited(
+        SaveCache.save(
+          scores: _scores,
+          rawText: text,
+          source: source,
+          otherEntries: parsed.otherEntries,
+        ),
+      );
       notifyListeners();
       return null;
     } on FormatException catch (error) {
@@ -107,6 +128,7 @@ class AppState extends ChangeNotifier {
         '云存档${nickname != null && nickname.isNotEmpty ? '（$nickname）' : ''}';
     _rawText = null;
     _otherEntries = const {};
+    unawaited(SaveCache.save(scores: _scores, source: _saveSourceLabel));
     notifyListeners();
   }
 
@@ -173,6 +195,7 @@ class AppState extends ChangeNotifier {
     _saveSourceLabel = null;
     _rawText = null;
     _otherEntries = const {};
+    unawaited(SaveCache.clear());
     notifyListeners();
   }
 }

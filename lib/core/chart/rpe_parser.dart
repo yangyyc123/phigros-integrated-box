@@ -81,6 +81,7 @@ class RpeParser {
                     ((raw['positionX'] as num?)?.toDouble() ?? 0) / 675.0,
                 holdTime: (holdBeats * 32).round(),
                 speed: (raw['speed'] as num?)?.toDouble() ?? 1,
+                above: ((raw['above'] as num?)?.toInt() ?? 1) != 0,
               ),
             );
           }
@@ -93,6 +94,11 @@ class RpeParser {
             bpm: lineBpm,
             notes: List.unmodifiable(notes),
             noteCount: notes.length,
+            zOrder: (item['zOrder'] as num?)?.toInt() ?? 0,
+            moveEvents: _rpeEvents(item['judgeLineMoveEvents'], normalized: true),
+            rotateEvents: _rpeEvents(item['judgeLineRotateEvents']),
+            alphaEvents: _rpeEvents(item['judgeLineDisappearEvents']),
+            speedEvents: _rpeEvents(item['judgeLineSpeedEvents']),
           ),
         );
       }
@@ -124,6 +130,40 @@ class RpeParser {
     }
     if (value is num) return value.toDouble();
     return 0;
+  }
+
+  /// 解析 RPE 事件；[normalized] 为 true 时把 675 单位换算为 0..1 屏幕比例。
+  static List<ChartEvent> _rpeEvents(
+    Object? raw, {
+    bool normalized = false,
+  }) {
+    if (raw is! List) return const [];
+    double conv(double value) =>
+        normalized ? (value / 675.0 + 1) / 2 : value;
+    final events = <ChartEvent>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final startBeat = _beatOf(item['startTime']);
+      final endBeat =
+          item['endTime'] != null ? _beatOf(item['endTime']) : startBeat;
+      events.add(
+        ChartEvent(
+          startTime: startBeat * 32,
+          endTime: endBeat * 32,
+          start: conv((item['start'] as num?)?.toDouble() ?? 0),
+          end: conv((item['end'] as num?)?.toDouble() ?? 0),
+          start2: item['start2'] == null
+              ? null
+              : conv((item['start2'] as num?)?.toDouble() ?? 0),
+          end2: item['end2'] == null
+              ? null
+              : conv((item['end2'] as num?)?.toDouble() ?? 0),
+          easing: (item['easingType'] as num?)?.toInt() ?? 1,
+        ),
+      );
+    }
+    events.sort((a, b) => a.startTime.compareTo(b.startTime));
+    return List.unmodifiable(events);
   }
 
   /// RPE 类型编号 → 内部类型：1=Tap、2=Hold、3=Flick、4=Drag。
